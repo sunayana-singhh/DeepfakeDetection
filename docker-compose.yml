@@ -1,0 +1,198 @@
+# Docker Compose for Deepfake Detection System
+# ============================================
+
+version: '3.8'
+
+services:
+  # Main web application
+  deepfake-web:
+    build: 
+      context: .
+      target: production
+    container_name: deepfake-web
+    ports:
+      - "5000:5000"
+    volumes:
+      - ./uploads:/app/uploads
+      - ./results:/app/results
+      - ./logs:/app/logs
+      - ./models:/app/models
+      - ./checkpoints:/app/checkpoints
+    environment:
+      - FLASK_ENV=production
+      - MODEL_PATH=/app/models/best_model.pth
+      - MODEL_NAME=resnet_deepfake
+      - UPLOAD_FOLDER=/app/uploads
+      - RESULTS_FOLDER=/app/results
+      - SECRET_KEY=${SECRET_KEY:-change-me-in-production}
+    depends_on:
+      - redis
+      - postgres
+    restart: unless-stopped
+    networks:
+      - deepfake-network
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.deepfake.rule=Host(`deepfake.localhost`)"
+      - "traefik.http.services.deepfake.loadbalancer.server.port=5000"
+
+  # Redis for caching and session storage
+  redis:
+    image: redis:7-alpine
+    container_name: deepfake-redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    restart: unless-stopped
+    networks:
+      - deepfake-network
+    command: redis-server --appendonly yes
+
+  # PostgreSQL database
+  postgres:
+    image: postgres:15-alpine
+    container_name: deepfake-postgres
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    environment:
+      - POSTGRES_DB=deepfake_detection
+      - POSTGRES_USER=deepfake_user
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:-change-me-in-production}
+    restart: unless-stopped
+    networks:
+      - deepfake-network
+
+  # Background worker for processing tasks
+  worker:
+    build:
+      context: .
+      target: production
+    container_name: deepfake-worker
+    volumes:
+      - ./uploads:/app/uploads
+      - ./results:/app/results
+      - ./logs:/app/logs
+      - ./models:/app/models
+      - ./checkpoints:/app/checkpoints
+    environment:
+      - WORKER_MODE=true
+      - MODEL_PATH=/app/models/best_model.pth
+      - MODEL_NAME=resnet_deepfake
+      - REDIS_URL=redis://redis:6379/0
+    depends_on:
+      - redis
+      - postgres
+    restart: unless-stopped
+    networks:
+      - deepfake-network
+    command: python -m src.workers.celery_worker
+
+  # Monitoring with Prometheus
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: deepfake-prometheus
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml
+      - prometheus_data:/prometheus
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yml'
+      - '--storage.tsdb.path=/prometheus'
+      - '--web.console.libraries=/etc/prometheus/console_libraries'
+      - '--web.console.templates=/etc/prometheus/consoles'
+    restart: unless-stopped
+    networks:
+      - deepfake-network
+
+  # Grafana for visualization
+  grafana:
+    image: grafana/grafana:latest
+    container_name: deepfake-grafana
+    ports:
+      - "3000:3000"
+    volumes:
+      - grafana_data:/var/lib/grafana
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning
+    environment:
+      - GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_PASSWORD:-admin}
+    depends_on:
+      - prometheus
+    restart: unless-stopped
+    networks:
+      - deepfake-network
+
+  # Reverse proxy with Traefik
+  traefik:
+    image: traefik:v2.10
+    container_name: deepfake-traefik
+    command:
+      - "--api.insecure=true"
+      - "--providers.docker=true"
+      - "--providers.docker.exposedbydefault=false"
+      - "--entrypoints.web.address=:80"
+      - "--entrypoints.websecure.address=:443"
+      - "--certificatesresolvers.myresolver.acme.httpchallenge=true"
+      - "--certificatesresolvers.myresolver.acme.httpchallenge.entrypoint=web"
+      - "--certificatesresolvers.myresolver.acme.email=${ACME_EMAIL:-admin@example.com}"
+      - "--certificatesresolvers.myresolver.acme.storage=/letsencrypt/acme.json"
+    ports:
+      - "80:80"
+      - "443:443"
+      - "8080:8080"  # Traefik dashboard
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - letsencrypt_data:/letsencrypt
+    restart: unless-stopped
+    networks:
+      - deepfake-network
+
+  # Model training service (optional)
+  trainer:
+    build:
+      context: .
+      target: production
+    container_name: deepfake-trainer
+    volumes:
+      - ./data:/app/data
+      - ./checkpoints:/app/checkpoints
+      - ./logs:/app/logs
+      - ./configs:/app/configs
+    environment:
+      - TRAINING_MODE=true
+      - CUDA_VISIBLE_DEVICES=${CUDA_VISIBLE_DEVICES:-0}
+    depends_on:
+      - postgres
+    restart: "no"
+    networks:
+      - deepfake-network
+    command: python -m src.training.train_model --config /app/configs/training_config.yaml
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+
+volumes:
+  postgres_data:
+    driver: local
+  redis_data:
+    driver: local
+  prometheus_data:
+    driver: local
+  grafana_data:
+    driver: local
+  letsencrypt_data:
+    driver: local
+
+networks:
+  deepfake-network:
+    driver: bridge
+
+
+

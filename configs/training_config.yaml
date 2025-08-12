@@ -1,0 +1,148 @@
+# Training Configuration for Deepfake Detection
+# =============================================
+
+# Model Configuration
+model:
+  name: "resnet_deepfake"  # Available: resnet_deepfake, efficientnet_deepfake, vit_deepfake, etc.
+  variant: "resnet50"      # Model variant (resnet18, resnet50, resnet101, etc.)
+  num_classes: 2           # Number of classes (real=0, fake=1)
+  pretrained: true         # Use pretrained weights
+  dropout_rate: 0.5        # Dropout rate for regularization
+
+# Training Configuration
+training:
+  batch_size: 32           # Batch size for training
+  validation_batch_size: 64 # Batch size for validation
+  num_epochs: 100          # Number of training epochs
+  learning_rate: 0.001     # Initial learning rate
+  weight_decay: 0.0001     # L2 regularization
+  
+  # Optimizer settings
+  optimizer:
+    name: "adam"           # Optimizer type (adam, sgd, adamw)
+    momentum: 0.9          # Momentum for SGD
+    beta1: 0.9            # Beta1 for Adam
+    beta2: 0.999          # Beta2 for Adam
+    eps: 1e-8             # Epsilon for numerical stability
+  
+  # Learning rate scheduler
+  scheduler:
+    name: "cosine"         # Scheduler type (cosine, step, plateau, exponential)
+    step_size: 30          # Step size for StepLR
+    gamma: 0.1            # Gamma for StepLR and ExponentialLR
+    patience: 10          # Patience for ReduceLROnPlateau
+    factor: 0.5           # Factor for ReduceLROnPlateau
+    min_lr: 1e-6          # Minimum learning rate
+  
+  # Gradient clipping
+  gradient_clip_val: 1.0   # Gradient clipping value (0 to disable)
+  
+  # Mixed precision training
+  use_amp: true            # Enable automatic mixed precision
+  
+  # Early stopping
+  early_stopping:
+    enabled: true
+    patience: 15
+    min_delta: 0.001
+    mode: "max"            # 'min' for loss, 'max' for accuracy/AUC
+    monitor: "val_auc"     # Metric to monitor
+
+# Data Configuration
+data:
+  data_path: "data/"       # Path to dataset
+  image_size: [224, 224]   # Input image size [height, width]
+  num_workers: 8           # Number of data loading workers
+  pin_memory: true         # Pin memory for faster GPU transfer
+  
+  # Data splits
+  train_split: 0.7         # Training data percentage
+  val_split: 0.2           # Validation data percentage
+  test_split: 0.1          # Test data percentage
+  
+  # Data augmentation
+  augmentation:
+    enabled: true
+    horizontal_flip: 0.5   # Probability of horizontal flip
+    rotation: 15           # Rotation range in degrees
+    brightness: 0.2        # Brightness variation
+    contrast: 0.2          # Contrast variation
+    saturation: 0.2        # Saturation variation
+    hue: 0.1              # Hue variation
+    gaussian_blur: 0.1     # Gaussian blur probability
+    noise: 0.1            # Noise probability
+  
+  # Preprocessing
+  normalization:
+    mean: [0.485, 0.456, 0.406]  # ImageNet mean
+    std: [0.229, 0.224, 0.225]   # ImageNet std
+
+# Loss Configuration
+loss:
+  name: "cross_entropy"    # Loss function (cross_entropy, focal, weighted_ce)
+  
+  # Focal loss parameters
+  focal:
+    alpha: 1.0
+    gamma: 2.0
+  
+  # Class weights for imbalanced datasets
+  class_weights: null      # null for auto-calculation, or [weight_real, weight_fake]
+  
+  # Label smoothing
+  label_smoothing: 0.0     # Label smoothing factor (0.0 to disable)
+
+# Validation Configuration
+validation:
+  frequency: 1             # Validate every N epochs
+  save_best: true          # Save best model based on validation metric
+  metric: "auc"           # Metric for best model selection (accuracy, auc, f1)
+
+# Checkpointing
+checkpointing:
+  save_every_n_epochs: 10  # Save checkpoint every N epochs
+  save_top_k: 3           # Keep top K checkpoints
+  monitor: "val_auc"      # Metric to monitor for top K
+  mode: "max"             # 'min' or 'max'
+  save_last: true         # Save last checkpoint
+
+# Logging Configuration
+logging:
+  log_every_n_steps: 100   # Log training metrics every N steps
+  log_dir: "logs/"         # Directory for logs
+  experiment_name: "deepfake_detection"  # Experiment name
+  
+  # TensorBoard
+  tensorboard:
+    enabled: true
+    log_dir: "logs/tensorboard"
+  
+  # Weights & Biases
+  wandb:
+    enabled: false         # Enable W&B logging
+    project: "deepfake-detection"
+    entity: null           # W&B entity (username or team)
+    tags: ["deepfake", "detection", "cnn"]
+    notes: "Deepfake detection training run"
+
+# Hardware Configuration
+hardware:
+  device: "auto"           # Device (auto, cpu, cuda, cuda:0, etc.)
+  num_gpus: 1             # Number of GPUs to use
+  distributed: false       # Enable distributed training
+  
+  # Memory optimization
+  gradient_checkpointing: false  # Enable gradient checkpointing
+  find_unused_parameters: false # For distributed training
+
+# Reproducibility
+seed: 42                   # Random seed for reproducibility
+
+# Profiling and Debugging
+profiling:
+  enabled: false          # Enable profiling
+  profile_memory: false   # Profile memory usage
+  profile_flops: false    # Profile FLOPs
+
+
+
