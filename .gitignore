@@ -284,3 +284,5 @@ Pipfile.lock
 
 
 
+dfake-dataset.json
+hf_datasets/OpenRL___DeepFakeFace_saved/train/*.arrow
