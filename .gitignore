@@ -282,7 +282,38 @@ Pipfile.lock
 .ignore
 .gitkeep
 
-
-
+# Deepfake Detection Project Specific
+# Large dataset files
 dfake-dataset.json
-hf_datasets/OpenRL___DeepFakeFace_saved/train/*.arrow
+*.json.bak
+
+# Hugging Face datasets cache
+hf_datasets/
+~/.cache/huggingface/
+.cache/
+
+# Downloaded model files
+simple_model.pth
+*.pth
+*.ckpt
+
+# Training results and outputs
+results/
+outputs/
+logs/
+
+# Large media files
+uploads/
+temp/
+
+# Environment and cache
+.venv/
+__pycache__/
+*.pyc
+
+# IDE and OS files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
