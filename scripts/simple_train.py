@@ -190,7 +190,7 @@ def main():
     parser.add_argument("--epochs", type=int, default=5, help="Number of epochs")
     parser.add_argument("--batch-size", type=int, default=4, help="Batch size")
     parser.add_argument("--lr", type=float, default=0.001, help="Learning rate")
-    parser.add_argument("--save-model", type=str, default="simple_model.pth", 
+    parser.add_argument("--save-model", type=str, default="", 
                        help="Save model path")
     
     args = parser.parse_args()
@@ -286,6 +286,7 @@ def main():
 
 if __name__ == "__main__":
     main()
+
 
 
 
